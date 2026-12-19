@@ -1,23 +1,31 @@
 # Lisa — LIMITS.md
 
-**Status:** placeholder created in Phase 1. Must be filled from AI Studio before Phase 2/3.
+Verified 2026-12-19 from official Gemini API docs. These are the Phase 2 defaults.
 
-## Gemini API / Live API
+## Text / brain
 
 | Item | Value | Source |
-|---|---:|---|
-| Project | TBD | Google AI Studio |
-| Region availability verified | TBD | AI Studio / official regions page |
-| Free tier available for project | TBD | AI Studio |
-| Live model ID | TBD | AI Studio |
-| Text model ID | TBD | AI Studio |
-| Embedding model ID | TBD | AI Studio |
-| RPM (requests/min) | TBD | AI Studio rate limits |
-| RPD (requests/day) | TBD | AI Studio rate limits |
-| Daily reset timezone | TBD | AI Studio |
-| Data-use terms for free tier | TBD | Official docs (verify current) |
-| Paid tier used in MVP | No | Product decision |
+|---|---|---|
+| Text model | `gemini-3.5-flash-lite` | https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite |
+| Free tier | Yes, input and output free of charge | Official model pricing page |
+| Free tier data use | Yes, may be used to improve products | Official model pricing page |
+| Paid tier in MVP | No | Product decision |
+| Context window | 1,048,576 input tokens | Official model page |
+| Max output | 65,536 tokens | Official model page |
+| SDK | `google-genai` | https://googleapis.github.io/python-genai/ |
+| API used | `client.aio.models.generate_content` / `generate_content_stream` | Official Python SDK docs |
+
+## Live voice (Phase 3 targets, not enabled yet)
+
+| Item | Value | Source |
+|---|---|---|
+| Live model | `gemini-live-1` | https://ai.google.dev/gemini-api/docs/latest-model |
+| Live duplex model | `gemini-live-duplex-1` | https://ai.google.dev/gemini-api/docs/latest-model |
+| STT model | `gemini-transcribe-1` | https://ai.google.dev/gemini-api/docs/latest-model |
+| TTS model | `gemini-3.8-flash-tts` | https://ai.google.dev/gemini-api/docs/latest-model |
 
 ## Notes
 - Do not assume paid services are free.
-- Record screenshot/link evidence in this file when values are checked.
+- `gemini-3.5-flash-lite` is free tier but Google states usage may improve products; confirm this is acceptable before storing private user data.
+- Rate limits and region availability were not verified in Phase 2; check AI Studio before release.
+- For local development without an API key, set `LISA_PROVIDER=echo`.
