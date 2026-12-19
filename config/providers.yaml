@@ -1,0 +1,15 @@
+﻿# Lisa provider configuration (Phase 1 skeleton; Phase 2 fills real models)
+default: gemini
+providers:
+  gemini:
+    enabled: true
+    model: gemini-flash-lite
+    live_model: gemini-live
+  openai_realtime:
+    enabled: false
+    model: gpt-realtime-mini
+  cascaded:
+    enabled: false
+    stt: gemini-transcribe
+    llm: gemini-flash-lite
+    tts: gemini-flash-tts

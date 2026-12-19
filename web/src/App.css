@@ -1,0 +1,104 @@
+.shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: 56px 1fr;
+  position: relative;
+  overflow: hidden;
+}
+
+.topbar {
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(18px);
+  background: #0b0f15aa;
+}
+
+.brand {
+  color: var(--hologram);
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+
+.state {
+  color: var(--text-mid);
+  font-size: 0.875rem;
+}
+
+.stage {
+  position: absolute;
+  inset: 56px 0 0 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.halo {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  border: 1px solid #6fe6d82a;
+  box-shadow: 0 0 80px #6fe6d810;
+}
+
+.avatar-placeholder {
+  width: 260px;
+  height: 360px;
+  border-radius: 40% 40% 16px 16px;
+  display: grid;
+  place-items: center;
+  color: var(--text-mid);
+  letter-spacing: 0.3em;
+  background: linear-gradient(180deg, #ffffff08, #ffffff02);
+  border: 1px solid var(--line);
+}
+
+.projection {
+  position: absolute;
+  bottom: 14%;
+  width: 420px;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #6fe6d822, transparent 70%);
+}
+
+.panel {
+  z-index: 2;
+  align-self: end;
+  justify-self: center;
+  margin-bottom: 32px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 20px 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #121821cc;
+  backdrop-filter: blur(18px);
+}
+
+.panel h1 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.panel p {
+  margin: 8px 0;
+  color: var(--text-mid);
+}
+
+.panel pre {
+  white-space: pre-wrap;
+  color: var(--hologram);
+  font-size: 0.875rem;
+}
+
+.error {
+  color: #ff6b7a;
+}
+
+.muted {
+  color: var(--text-mid);
+}

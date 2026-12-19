@@ -1,0 +1,32 @@
+:root {
+  --ink-950: #06080c;
+  --ink-900: #0b0f15;
+  --ink-800: #121821;
+  --line: #ffffff24;
+  --text-hi: #e8eef2;
+  --text-mid: #9aa7b2;
+  --hologram: #6fe6d8;
+  --hologram-dim: #2e8f86;
+  font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--text-hi);
+  background: var(--ink-950);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 25%, #12242c 0, var(--ink-950) 55%);
+}
+
+button,
+input {
+  font: inherit;
+}
