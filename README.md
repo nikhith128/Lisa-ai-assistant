@@ -1,6 +1,6 @@
 # Lisa
 
-Lisa is a Windows desktop AI companion (in development). This repository currently contains the Phase 3 foundation: Vite/React frontend, FastAPI backend with Gemini text chat and live voice, docs, and reference images.
+Lisa is a Windows desktop AI companion (in development). The repository now includes the Phase 4 character-asset pipeline: Vite/React frontend, FastAPI backend with Gemini text chat and live voice, VRM validation tooling, docs, and reference images.
 
 ## Run (Phase 3)
 
@@ -34,3 +34,20 @@ Frontend: `http://localhost:5173`
 Backend health: `http://127.0.0.1:8000/health`  
 Chat API: `POST http://127.0.0.1:8000/api/chat`  
 WebSocket: `ws://127.0.0.1:8000/ws/session?token=change-me-dev-token`
+
+## Character asset pipeline (Phase 4)
+
+Build the Lisa VRM from `docs/CHARACTER_SPEC.md`. Track provenance in `docs/ASSETS.md`.
+
+The final export must be placed at:
+
+```text
+assets/character/lisa/export/lisa_halfbody.vrm
+```
+
+Validate it with:
+
+```powershell
+scripts/validate_vrm.ps1 -Path assets/character/lisa/export/lisa_halfbody.vrm
+```
+

@@ -79,7 +79,7 @@
 | Presentation | Half-body avatar, front-facing companion framing |
 | Identity | Must match finalized Lisa reference direction (face/hair/eyes/outfit/beauty mark) |
 | Rig | Humanoid bones including head/neck/eyes/jaw; usable `lookAt` |
-| Expressions/blendshapes | Support for neutral/happy/sad/relaxed/surprised and custom thinking; lip-sync viseme/mouth shapes (`aa/ih/ou/ee/oh` or equivalent mapped set) |
+| Expressions/blendshapes | Support for neutral/happy/sad/relaxed/surprised and custom thinking; VRM 1.0 viseme/mouth shapes (`aa/ih/ou/ee/oh` or mapped equivalents) |
 | Materials | MToon/anime-friendly materials; stable in Three.js/three-vrm |
 | Performance | ≤ 2K textures preferred, optimized mesh, load < 3 s locally |
 | Licensing | Model/art must be owned or properly licensed; record in `docs/ASSETS.md` |

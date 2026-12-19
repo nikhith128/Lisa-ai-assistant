@@ -23,7 +23,7 @@ Principles
 
 The owner provided **3 reference images** (front/angled portrait views) as the primary visual identity reference. These references define the intended look; implementation may be stylized for real-time 3D but must remain recognizable.
 
-Reference files (workspace): img/yangyang wuthering waves.jpg, img/Yangyang?No_1?.jpg, img/???? yangyang (1).jpg, img/???? yangyang.jpg, img/?? yangyang (1).jpg, img/?? yangyang.jpg (use the clearest front/angle views as the canonical identity set).
+Reference files (workspace): `img/yangyang wuthering waves.jpg`, `img/Yangyang【No_1】.jpg`, `img/⋆𐙚₊ yangyang.jpg`, `img/⋆𐙚₊ yangyang (1).jpg`, `img/𓅪 yangyang.jpg`, `img/𓅪 yangyang (1).jpg`. Use the clearest front/angled views as the canonical identity set.
 
 ### 2.1 Canonical identity traits
 
@@ -142,7 +142,7 @@ Self-hosted/open fonts preferred (confirm licences during Phase 1).
 | `thinking` (custom blend) | processing | subtle brow + gaze shift + slight head tilt |
 | `speaking` (behavioral) | talking state | driven by audio + small gestures |
 
-Expression mapping file: `web/src/features/avatar/expressionMap.ts` (planned).
+Expression mapping file: `web/src/features/avatar/expressionMap.ts`.
 
 ## 8. Layout
 
