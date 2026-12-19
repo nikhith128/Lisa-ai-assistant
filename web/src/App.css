@@ -102,6 +102,45 @@
   box-shadow: 0 0 12px var(--hologram);
 }
 
+.voice-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.voice-bar button {
+  padding: 7px 12px;
+  color: var(--text-hi);
+  background: #ffffff0d;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.voice-bar button:hover:not(:disabled) {
+  border-color: var(--hologram-dim);
+}
+
+.voice-bar button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.voice-bar button.danger {
+  color: #ff9aa5;
+  border-color: #ff6b7a55;
+}
+
+.latency {
+  margin-left: auto;
+  color: var(--hologram);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .messages {
   max-height: 230px;
   overflow-y: auto;

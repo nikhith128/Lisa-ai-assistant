@@ -6,6 +6,7 @@ from lisa.brain.persona import Persona
 from lisa.brain.sessions import SessionStore
 from lisa.providers.echo import EchoTextProvider
 from lisa.settings import settings
+from lisa.voice.echo import EchoVoiceProvider
 
 
 def make_client() -> TestClient:
@@ -14,7 +15,13 @@ def make_client() -> TestClient:
         system_prompt=Persona().system_prompt,
         sessions=SessionStore(),
     )
-    return TestClient(create_app(config=settings, brain=brain))
+    return TestClient(
+        create_app(
+            config=settings,
+            brain=brain,
+            voice_provider=EchoVoiceProvider(),
+        )
+    )
 
 
 def test_chat_endpoint_and_transcript() -> None:

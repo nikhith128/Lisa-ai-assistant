@@ -1,4 +1,4 @@
-# Lisa Backend (Phase 2 AI brain)
+# Lisa Backend (Phase 3 voice engine)
 
 ## Setup (Windows)
 
@@ -16,7 +16,12 @@ Set `GEMINI_API_KEY` in `..\.env`, then run:
 python main.py
 ```
 
-For API-free development, set `LISA_PROVIDER=echo`.
+For API-free development, set:
+
+```env
+LISA_PROVIDER=echo
+LISA_VOICE_PROVIDER=echo
+```
 
 ## Endpoints
 
@@ -25,8 +30,13 @@ For API-free development, set `LISA_PROVIDER=echo`.
 - `GET /api/sessions/{session_id}/transcript`
 - `WS /ws/session?token=change-me-dev-token`
 
-WebSocket chat message:
+WebSocket text events (Phase 3):
 
 ```json
-{"type": "chat", "text": "hello", "session_id": null}
+{"type": "session.start", "v": 1}
+{"type": "mic.state", "v": 1, "muted": false}
+{"type": "interruption", "v": 1}
+{"type": "session.stop", "v": 1}
 ```
+
+Binary frames are 16 kHz mono PCM16 mic audio. Assistant audio is returned as binary 24 kHz mono PCM16. JSON events include `ready`, `session.started`, `transcript`, `interrupted`, `voice.status`, and `error`.

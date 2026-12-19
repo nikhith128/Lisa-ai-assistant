@@ -36,6 +36,22 @@ class Settings(BaseSettings):
         "gemini-live-1",
         validation_alias=AliasChoices("LISA_GEMINI_LIVE_MODEL", "GEMINI_LIVE_MODEL"),
     )
+    voice_provider: str = Field(
+        "gemini",
+        validation_alias=AliasChoices("LISA_VOICE_PROVIDER", "VOICE_PROVIDER"),
+    )
+    voice_name: str = Field(
+        "Fola",
+        validation_alias=AliasChoices("LISA_VOICE_NAME", "VOICE_NAME"),
+    )
+    voice_language: str = Field(
+        "en-US",
+        validation_alias=AliasChoices("LISA_VOICE_LANGUAGE", "VOICE_LANGUAGE"),
+    )
+    voice_thinking_level: str = Field(
+        "low",
+        validation_alias=AliasChoices("LISA_VOICE_THINKING_LEVEL", "VOICE_THINKING_LEVEL"),
+    )
     database_url: str = Field(
         "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/lisa",
         validation_alias=AliasChoices("DATABASE_URL", "LISA_DATABASE_URL"),

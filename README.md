@@ -1,8 +1,8 @@
 # Lisa
 
-Lisa is a Windows desktop AI companion (in development). This repository currently contains the Phase 2 foundation: Vite/React frontend, FastAPI backend with Gemini text chat, docs, and reference images.
+Lisa is a Windows desktop AI companion (in development). This repository currently contains the Phase 3 foundation: Vite/React frontend, FastAPI backend with Gemini text chat and live voice, docs, and reference images.
 
-## Run (Phase 2)
+## Run (Phase 3)
 
 ### Backend
 
@@ -20,7 +20,7 @@ Set `GEMINI_API_KEY` in `..\.env`, then:
 python main.py
 ```
 
-No API key? Set `LISA_PROVIDER=echo` in `..\.env` for local UI development.
+No API key? Set `LISA_PROVIDER=echo` and `LISA_VOICE_PROVIDER=echo` in `..\.env` for local UI development.
 
 ### Frontend
 
