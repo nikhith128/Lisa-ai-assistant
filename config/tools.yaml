@@ -1,0 +1,7 @@
+﻿# Lisa tool configuration (Phase 9 fills real allowlists)
+default_policy: default_deny
+allowlists:
+  applications: []
+  urls: []
+  workspace_root: workspace
+risk_overrides: {}
