@@ -1,15 +1,16 @@
-﻿# Lisa provider configuration (Phase 1 skeleton; Phase 2 fills real models)
+﻿# Lisa provider configuration
+# Phase 2: text/brain. Phase 3: live voice. No paid tier is used in the MVP.
 default: gemini
 providers:
   gemini:
     enabled: true
-    model: gemini-flash-lite
-    live_model: gemini-live
+    text_model: gemini-3.5-flash-lite
+    live_model: gemini-live-1
+    stt_model: gemini-transcribe-1
+    tts_model: gemini-3.8-flash-tts
+  echo:
+    enabled: true
+    note: Local deterministic provider for UI development and tests.
   openai_realtime:
     enabled: false
     model: gpt-realtime-mini
-  cascaded:
-    enabled: false
-    stt: gemini-transcribe
-    llm: gemini-flash-lite
-    tts: gemini-flash-tts

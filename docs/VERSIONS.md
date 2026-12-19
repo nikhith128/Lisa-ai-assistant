@@ -1,6 +1,6 @@
 # Lisa — VERSIONS.md
 
-Recorded 2026-12-19 during Phase 1 foundation. Versions are what was installed/scaffolded on the dev machine.
+Recorded 2026-12-19 during Phase 1 foundation; updated during Phase 2 with the Gemini SDK.
 
 ## Backend
 | Component | Version |
@@ -12,6 +12,8 @@ Recorded 2026-12-19 during Phase 1 foundation. Versions are what was installed/s
 | SQLAlchemy | 2.1.10 |
 | Alembic | 1.20.1 |
 | asyncpg | 0.32.0 |
+| google-genai | 3.12.0 |
+| PyYAML | 6.0.3 |
 | pytest | 9.2.0 |
 | ruff | 0.17.8 |
 
