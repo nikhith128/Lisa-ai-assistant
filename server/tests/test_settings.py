@@ -9,12 +9,16 @@ def test_lisa_env_aliases(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setenv("LISA_PROVIDER", "echo")
     monkeypatch.setenv("LISA_WORKSPACE_ROOT", str(tmp_path))
     monkeypatch.setenv("LISA_GEMINI_TEXT_MODEL", "custom-text-model")
+    monkeypatch.setenv("LISA_VOICE_PROVIDER", "echo")
+    monkeypatch.setenv("LISA_VOICE_NAME", "Aoede")
 
     config = Settings(_env_file=None)
 
     assert config.provider == "echo"
     assert config.workspace_root == str(tmp_path)
     assert config.gemini_text_model == "custom-text-model"
+    assert config.voice_provider == "echo"
+    assert config.voice_name == "Aoede"
     assert config.persona_path == tmp_path / "config" / "persona.md"
 
 
