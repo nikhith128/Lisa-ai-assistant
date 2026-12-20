@@ -14,16 +14,30 @@ import {
 
 export const VRM_URL = '/avatar/lisa_halfbody.vrm'
 
+export type AvatarGesture = { kind: 'nod' | 'shake'; id: number } | null
+
 export type AvatarMotion = {
   expression: LisaExpression
   speaking: boolean
   /** 0..1, drives viseme mouth opening */
   speechEnergy: number
+  listening?: boolean
+  gesture?: AvatarGesture
 }
 
 export type AvatarGaze = { x: number; y: number } | null
 
 const VISEME_CYCLE: LisaViseme[] = ['aa', 'ih', 'ou', 'ee', 'oh']
+
+const EXPRESSION_INTENSITY: Record<LisaExpression, number> = {
+  neutral: 0.35,
+  happy: 0.85,
+  sad: 0.8,
+  relaxed: 0.5,
+  surprised: 0.9,
+  thinking: 0.7,
+  speaking: 0.6,
+}
 
 function damp(current: number, target: number, lambda: number, dt: number) {
   return current + (target - current) * (1 - Math.exp(-lambda * dt))
@@ -50,6 +64,7 @@ export function VrmModel({
   const head = useRef({ yaw: 0, pitch: 0, roll: 0 })
   const visemePhase = useRef(0)
   const nod = useRef({ timer: 0, next: 3.5, value: 0, active: false })
+  const gesture = useRef({ kind: null as 'nod' | 'shake' | null, t: 0, id: -1 })
   const lastMotion = useRef<AvatarMotion>(motion)
   const reduceRef = useRef(reducedMotion)
 
@@ -148,7 +163,7 @@ export function VrmModel({
       targets.neutral = 0.55
       targets.relaxed = 0.12
     } else {
-      targets[active] = 1
+      targets[active] = EXPRESSION_INTENSITY[active]
       if (active !== 'neutral') targets.neutral = 0.1
     }
 
@@ -157,7 +172,9 @@ export function VrmModel({
       if (!key) continue
       const target = targets[name] ?? 0
       const cur = expressionWeights.current[key] ?? 0
-      const next = damp(cur, target, 8, dt)
+      // Ease in quickly, decay out gently so expressions do not snap off.
+      const lambda = target > cur ? 9 : 3.6
+      const next = damp(cur, target, lambda, dt)
       expressionWeights.current[key] = next
       em?.setValue(key, next)
     }
@@ -208,10 +225,34 @@ export function VrmModel({
       // vrm.update(dt) will apply lookAt when autoUpdate is enabled.
     }
 
-    // ---- idle nod (disabled in reduced motion) ----
+    // ---- explicit gesture / idle nod ----
+    const g = gesture.current
+    const reqGesture = m.gesture ?? null
+    if (reqGesture && reqGesture.id !== g.id) {
+      g.kind = reqGesture.kind
+      g.t = 0
+      g.id = reqGesture.id
+    }
+    let gesturePitch = 0
+    let gestureYaw = 0
+    if (g.kind && !reduce) {
+      g.t += dt
+      if (g.kind === 'nod') {
+        const p = Math.min(g.t / 0.9, 1)
+        gesturePitch = Math.sin(p * Math.PI * 2) * 0.11
+        if (g.t > 0.9) g.kind = null
+      } else if (g.kind === 'shake') {
+        const p = Math.min(g.t / 0.9, 1)
+        gestureYaw = Math.sin(p * Math.PI * 3) * 0.12
+        if (g.t > 0.9) g.kind = null
+      }
+    } else if (g.kind && reduce) {
+      g.kind = null
+    }
+
     const n = nod.current
     n.timer += dt
-    if (!reduce && !speakingActive && active !== 'thinking') {
+    if (!reduce && !speakingActive && active !== 'thinking' && !g.kind) {
       if (!n.active && n.timer >= n.next) {
         n.active = true
         n.timer = 0
@@ -233,18 +274,21 @@ export function VrmModel({
       n.value = damp(n.value, 0, 8, dt)
     }
 
-    // Subtle head motion (especially for thinking fallback)
+    // Subtle head motion (especially for thinking fallback / listening)
     const t = state.clock.elapsedTime
     const thinkingBoost = active === 'thinking' && !hasNativeActive ? 1 : 0
+    const listening = Boolean(m.listening) && !speakingActive
     const sway = reduce ? 0.25 : 1
     const targetYaw =
-      Math.sin(t * 0.45) * (0.03 + thinkingBoost * 0.04) * sway + l.x * 0.15
+      Math.sin(t * 0.45) * (0.03 + thinkingBoost * 0.04) * sway + l.x * 0.15 + gestureYaw
     const targetPitch =
       Math.sin(t * 0.32 + 0.4) * (0.012 + thinkingBoost * 0.025) * sway -
       l.y * 0.1 +
-      n.value
+      n.value +
+      gesturePitch +
+      (listening ? 0.035 : 0)
     const targetRoll =
-      Math.sin(t * 0.25) * (0.008 + thinkingBoost * 0.012) * sway
+      Math.sin(t * 0.25) * (0.008 + thinkingBoost * 0.012) * sway + (listening ? -0.012 : 0)
     head.current.yaw = damp(head.current.yaw, targetYaw, reduce ? 2 : 3, dt)
     head.current.pitch = damp(head.current.pitch, targetPitch, reduce ? 2 : 3, dt)
     head.current.roll = damp(head.current.roll, targetRoll, reduce ? 2 : 3, dt)

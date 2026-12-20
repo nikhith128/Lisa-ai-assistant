@@ -47,6 +47,13 @@ function inferExpression(text: string): LisaExpression {
   return 'neutral'
 }
 
+function inferGesture(text: string): 'nod' | 'shake' | null {
+  const t = text.toLowerCase()
+  if (/\b(nod|node)\b/.test(t)) return 'nod'
+  if (/\b(shake)\b.*\b(head|no)\b|\bno\b.*\b(shake)\b/.test(t)) return 'shake'
+  return null
+}
+
 function App() {
   const [health, setHealth] = useState<BackendHealth | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -180,18 +187,42 @@ function App() {
     }
   }
 
-  function setThinking() {
-    setMotion({ expression: 'thinking', speaking: false, speechEnergy: 0 })
+  function setThinking(gesture: 'nod' | 'shake' | null = null) {
+    setMotion((prev) => ({
+      expression: 'thinking',
+      speaking: false,
+      speechEnergy: 0,
+      listening: prev.listening,
+      gesture: gesture ? { kind: gesture, id: Date.now() } : prev.gesture ?? null,
+    }))
   }
 
-  function setIdle(delayMs = 0) {
+  function setIdle(delayMs = 0, listening?: boolean) {
     if (idleReturnTimer.current) window.clearTimeout(idleReturnTimer.current)
-    const apply = () => setMotion({ expression: 'neutral', speaking: false, speechEnergy: 0 })
+    const apply = () =>
+      setMotion((prev) => ({
+        expression: 'neutral',
+        speaking: false,
+        speechEnergy: 0,
+        listening: listening ?? prev.listening ?? false,
+        gesture: prev.gesture ?? null,
+      }))
     if (delayMs > 0) {
       idleReturnTimer.current = window.setTimeout(apply, delayMs)
     } else {
       apply()
     }
+  }
+
+  function settleAfterInterrupt() {
+    if (speechDecayTimer.current) window.clearTimeout(speechDecayTimer.current)
+    setMotion((prev) => ({
+      ...prev,
+      expression: 'relaxed',
+      speaking: false,
+      speechEnergy: 0,
+    }))
+    setIdle(650)
   }
 
   function handleVoiceMessage(event: MessageEvent) {
@@ -237,12 +268,13 @@ function App() {
     if (type === 'interrupted') {
       runtime?.playback.flush()
       addMessage('assistant', '[interrupted]')
-      setIdle()
+      settleAfterInterrupt()
       return
     }
     if (type === 'error') {
       addMessage('assistant', `Voice error: ${String(payload.error ?? 'Unknown error')}`)
       setMotion((prev) => ({ ...prev, expression: 'sad', speaking: false, speechEnergy: 0 }))
+      setIdle(1400)
       return
     }
   }
@@ -285,7 +317,7 @@ function App() {
       setVoiceActive(true)
       setMuted(false)
       setLatency(null)
-      setMotion({ expression: 'relaxed', speaking: false, speechEnergy: 0 })
+      setMotion({ expression: 'relaxed', speaking: false, speechEnergy: 0, listening: true })
       startSpeechLevelMonitor()
     } catch (error) {
       addMessage('assistant', `Microphone error: ${String(error)}`)
@@ -308,7 +340,7 @@ function App() {
     setVoiceActive(false)
     setMuted(false)
     setLatency(null)
-    setIdle()
+    setIdle(0, false)
   }
 
   function toggleMute() {
@@ -333,7 +365,7 @@ function App() {
     if (runtime?.socket.readyState === WebSocket.OPEN) {
       runtime.socket.send(JSON.stringify({ type: 'interruption', v: 1 }))
     }
-    setIdle()
+    settleAfterInterrupt()
   }
 
   useEffect(
@@ -351,9 +383,10 @@ function App() {
     const text = input.trim()
     if (!text || busy) return
 
+    const gesture = inferGesture(text)
     setInput('')
     setBusy(true)
-    setThinking()
+    setThinking(gesture)
     setMessages((prev) => [
       ...prev,
       { id: nextMessageId.current++, role: 'user', text },
