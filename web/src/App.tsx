@@ -49,6 +49,8 @@ function inferExpression(text: string): LisaExpression {
 
 function inferGesture(text: string): 'nod' | 'shake' | null {
   const t = text.toLowerCase()
+  // Avoid treating "don't nod" / "no nodding" as an action request.
+  if (/\b(no|not|never|don't|dont|stop)\s+(nod|nodding|nods|shake|shaking)\b/.test(t)) return null
   if (/\b(nod|nods|nodded|nodding|node)\b/.test(t)) return 'nod'
   if (/\b(shake|shakes|shaking|shook)\b.*\b(head|no)\b|\bno\b.*\b(shake|shakes|shaking|shook)\b/.test(t)) {
     return 'shake'
@@ -82,6 +84,7 @@ function App() {
   const idleReturnTimer = useRef<number | null>(null)
   const gestureId = useRef(0)
   const assistantGestureFired = useRef(false)
+  const assistantText = useRef('')
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/health')
@@ -327,6 +330,8 @@ function App() {
       setVoiceActive(true)
       setMuted(false)
       setLatency(null)
+      assistantText.current = ''
+      assistantGestureFired.current = false
       setMotion({ expression: 'relaxed', speaking: false, speechEnergy: 0, listening: true })
       startSpeechLevelMonitor()
     } catch (error) {
@@ -421,7 +426,7 @@ function App() {
 
       if (payload.type === 'assistant_start') {
         sessionId.current = String(payload.session_id ?? sessionId.current ?? '')
-        assistantGestureFired.current = false
+        assistantText.current = ''
         const id = nextMessageId.current++
         setMessages((prev) => [
           ...prev,
@@ -433,8 +438,13 @@ function App() {
 
       if (payload.type === 'assistant_delta') {
         const delta = String(payload.text ?? '')
-        pulseSpeech(Math.min(1, 0.35 + delta.length / 40), 180, delta)
-        const gesture = inferGesture(delta)
+        assistantText.current += delta
+        pulseSpeech(
+          Math.min(1, 0.35 + delta.length / 40),
+          180,
+          assistantText.current,
+        )
+        const gesture = inferGesture(assistantText.current)
         if (gesture && !assistantGestureFired.current) {
           assistantGestureFired.current = true
           triggerGesture(gesture)
