@@ -1,0 +1,62 @@
+.avatar-halo {
+  position: absolute;
+  width: min(520px, 70vw);
+  height: min(520px, 70vw);
+  border-radius: 50%;
+  border: 1px solid #6fe6d82a;
+  box-shadow: 0 0 80px #6fe6d810;
+}
+
+.avatar-canvas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(420px, 70vw);
+  height: min(520px, 76vh);
+  pointer-events: auto;
+}
+
+.avatar-placeholder {
+  width: 260px;
+  height: 360px;
+  border-radius: 40% 40% 16px 16px;
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-mid);
+  background: linear-gradient(180deg, #ffffff08, #ffffff02);
+  border: 1px solid var(--line);
+}
+
+.avatar-mark {
+  letter-spacing: 0.3em;
+}
+
+.avatar-note {
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+}
+
+.avatar-projection {
+  position: absolute;
+  bottom: 14%;
+  width: 420px;
+  max-width: 80vw;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #6fe6d822, transparent 70%);
+}
+
+.avatar-fps {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #b7d7d3;
+  background: #091014b8;
+  border: 1px solid #6fe6d833;
+}

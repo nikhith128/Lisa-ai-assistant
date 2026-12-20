@@ -69,7 +69,7 @@ def test_valid_vrm_passes() -> None:
     assert report.errors == []
 
 
-def test_missing_expressions_and_bones_are_reported() -> None:
+def test_missing_native_expression_and_bones_are_reported() -> None:
     gltf = valid_gltf()
     expressions = gltf["extensions"]["VRMC_vrm"]["expressions"]["preset"]
     del expressions["joy"]
@@ -82,6 +82,21 @@ def test_missing_expressions_and_bones_are_reported() -> None:
     assert any("Missing expression 'happy'" in error for error in report.errors)
     assert any("Missing viseme expression 'aa'" in error for error in report.errors)
     assert any("Missing humanoid bone 'head'" in error for error in report.errors)
+
+
+def test_missing_fallback_expressions_are_warnings() -> None:
+    gltf = valid_gltf()
+    expressions = gltf["extensions"]["VRMC_vrm"]["expressions"]["preset"]
+    del expressions["thinking"]
+    del expressions["speaking"]
+
+    report = validate_vrm(build_glb(gltf))
+
+    assert report.ok
+    assert report.fallbacks == ["thinking", "speaking"]
+    assert any("application-level fallback" in warning for warning in report.warnings)
+    assert not any("Missing expression 'thinking'" in error for error in report.errors)
+    assert not any("Missing expression 'speaking'" in error for error in report.errors)
 
 
 def test_non_vrm_gltf_is_rejected() -> None:

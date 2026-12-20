@@ -11,15 +11,21 @@ GLB_MAGIC = 0x46546C67
 GLB_VERSION = 2
 JSON_CHUNK = b"JSON"
 
+# Native expressions must be present in the VRM export.
 REQUIRED_EXPRESSIONS: dict[str, tuple[str, ...]] = {
     "neutral": ("neutral",),
     "happy": ("happy", "joy"),
     "sad": ("sad", "sorrow"),
     "relaxed": ("relaxed", "fun"),
     "surprised": ("surprised",),
+}
+
+# These can be synthesized by the app when missing (bone/viseme fallbacks).
+FALLBACK_EXPRESSIONS: dict[str, tuple[str, ...]] = {
     "thinking": ("thinking",),
     "speaking": ("speaking",),
 }
+
 REQUIRED_VISEMES: tuple[str, ...] = ("aa", "ih", "ou", "ee", "oh")
 REQUIRED_BLINKS: tuple[str, ...] = ("blink", "blinkLeft", "blinkRight")
 REQUIRED_HUMAN_BONES: tuple[str, ...] = (
@@ -38,6 +44,7 @@ class ValidationReport:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     expressions: list[str] = field(default_factory=list)
+    fallbacks: list[str] = field(default_factory=list)
     vrm_version: str | None = None
 
     @property
@@ -187,6 +194,15 @@ def validate_vrm(data: bytes) -> ValidationReport:
                 f"Missing expression '{canonical}' (expected one of: {expected})."
             )
 
+    for canonical, aliases in FALLBACK_EXPRESSIONS.items():
+        if not expression_names.intersection(aliases):
+            expected = ", ".join(aliases)
+            report.fallbacks.append(canonical)
+            report.warnings.append(
+                f"Expression '{canonical}' missing in VRM ({expected}); "
+                "application-level fallback will be used."
+            )
+
     for viseme in REQUIRED_VISEMES:
         if viseme not in expression_names:
             report.errors.append(f"Missing viseme expression '{viseme}'.")
@@ -233,6 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"VRM version: {report.vrm_version}")
     if report.expressions:
         print(f"Expressions found: {', '.join(report.expressions)}")
+    if report.fallbacks:
+        print(f"Fallback expressions (app-level): {', '.join(report.fallbacks)}")
 
     for warning in report.warnings:
         print(f"WARNING: {warning}")
@@ -240,7 +258,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: {error}")
 
     if report.ok:
-        print("VRM validation passed.")
+        suffix = " with application-level fallbacks" if report.fallbacks else ""
+        print(f"VRM validation passed{suffix}.")
         return 0
     print(f"VRM validation failed with {len(report.errors)} error(s).")
     return 1

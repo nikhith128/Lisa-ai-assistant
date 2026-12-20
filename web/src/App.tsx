@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
+import { AvatarStage, type VrmStatus } from './features/avatar/AvatarStage'
+import type { AvatarMotion } from './features/avatar/VrmModel'
+import type { LisaExpression } from './features/avatar/expressionMap'
 import { createPlayback, startCapture } from './voice/audio'
 import type { CaptureRuntime, PlaybackController } from './voice/audio'
 
@@ -34,6 +37,16 @@ type VoiceRuntime = {
 const SESSION_TOKEN = String(import.meta.env.VITE_SESSION_TOKEN ?? 'change-me-dev-token')
 const WS_URL = `ws://127.0.0.1:8000/ws/session?token=${encodeURIComponent(SESSION_TOKEN)}`
 
+function inferExpression(text: string): LisaExpression {
+  const t = text.toLowerCase()
+  if (/[?]|\b(why|how|what|when|where|hmm|let me think)\b/.test(t)) return 'thinking'
+  if (/\b(sorry|sad|unfortunate|miss you|can't|cannot|upset)\b/.test(t)) return 'sad'
+  if (/\b(wow|surpris|whoa|really\?|amazing)\b/.test(t)) return 'surprised'
+  if (/\b(great|happy|glad|awesome|nice|love|yay|good|thanks|thank you)\b/.test(t)) return 'happy'
+  if (/\b(calm|relax|okay|alright|sure|peace|breathe)\b/.test(t)) return 'relaxed'
+  return 'neutral'
+}
+
 function App() {
   const [health, setHealth] = useState<BackendHealth | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -44,9 +57,19 @@ function App() {
   const [voiceActive, setVoiceActive] = useState(false)
   const [muted, setMuted] = useState(false)
   const [latency, setLatency] = useState<number | null>(null)
+  const [avatarStatus, setAvatarStatus] = useState<VrmStatus>('checking')
+  const [reducedMotion, setReducedMotion] = useState(false)
+  const [motion, setMotion] = useState<AvatarMotion>({
+    expression: 'neutral',
+    speaking: false,
+    speechEnergy: 0,
+  })
   const sessionId = useRef<string | null>(null)
   const nextMessageId = useRef(1)
   const voiceRef = useRef<VoiceRuntime | null>(null)
+  const speechDecayTimer = useRef<number | null>(null)
+  const speechLevelRaf = useRef<number | null>(null)
+  const idleReturnTimer = useRef<number | null>(null)
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/health')
@@ -56,6 +79,14 @@ function App() {
       })
       .then(setHealth)
       .catch(() => setHealth(null))
+  }, [])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const apply = () => setReducedMotion(mq.matches)
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
   }, [])
 
   function addMessage(role: ChatMessage['role'], text: string) {
@@ -94,6 +125,74 @@ function App() {
     finishAssistant()
   }
 
+  function pulseSpeech(energy = 0.7, holdMs = 180, hintText?: string) {
+    const hinted = hintText ? inferExpression(hintText) : null
+    setMotion((prev) => ({
+      ...prev,
+      expression:
+        hinted && hinted !== 'neutral'
+          ? hinted
+          : prev.expression === 'thinking'
+            ? 'speaking'
+            : prev.expression,
+      speaking: true,
+      speechEnergy: energy,
+    }))
+    if (speechDecayTimer.current) window.clearTimeout(speechDecayTimer.current)
+    speechDecayTimer.current = window.setTimeout(() => {
+      setMotion((prev) => ({ ...prev, speaking: false, speechEnergy: 0 }))
+    }, holdMs)
+  }
+
+  function startSpeechLevelMonitor() {
+    if (speechLevelRaf.current !== null) return
+    const tick = () => {
+      const runtime = voiceRef.current
+      if (!runtime) {
+        speechLevelRaf.current = null
+        return
+      }
+      const level = runtime.playback.getLevel()
+      if (runtime.playback.isPlaying() || level > 0.01) {
+        setMotion((prev) => ({
+          ...prev,
+          expression: prev.expression === 'thinking' ? 'speaking' : prev.expression,
+          speaking: true,
+          speechEnergy: level,
+        }))
+      } else {
+        setMotion((prev) =>
+          prev.speaking
+            ? { ...prev, speaking: false, speechEnergy: 0, expression: 'relaxed' }
+            : prev,
+        )
+      }
+      speechLevelRaf.current = window.requestAnimationFrame(tick)
+    }
+    speechLevelRaf.current = window.requestAnimationFrame(tick)
+  }
+
+  function stopSpeechLevelMonitor() {
+    if (speechLevelRaf.current !== null) {
+      window.cancelAnimationFrame(speechLevelRaf.current)
+      speechLevelRaf.current = null
+    }
+  }
+
+  function setThinking() {
+    setMotion({ expression: 'thinking', speaking: false, speechEnergy: 0 })
+  }
+
+  function setIdle(delayMs = 0) {
+    if (idleReturnTimer.current) window.clearTimeout(idleReturnTimer.current)
+    const apply = () => setMotion({ expression: 'neutral', speaking: false, speechEnergy: 0 })
+    if (delayMs > 0) {
+      idleReturnTimer.current = window.setTimeout(apply, delayMs)
+    } else {
+      apply()
+    }
+  }
+
   function handleVoiceMessage(event: MessageEvent) {
     const runtime = voiceRef.current
 
@@ -117,25 +216,32 @@ function App() {
     const type = String(payload.type ?? '')
     if (type === 'session.started') {
       setVoiceActive(true)
+      setIdle()
       return
     }
     if (type === 'transcript') {
-      applyTranscript(
-        String(payload.source ?? 'model'),
-        payload.text === null || payload.text === undefined
-          ? null
-          : String(payload.text),
-        Boolean(payload.final),
-      )
+      const source = String(payload.source ?? 'model')
+      const text =
+        payload.text === null || payload.text === undefined ? null : String(payload.text)
+      // In voice mode the analyser drives mouth motion; only pulse for text-only sessions.
+      if (source === 'model' && text && !voiceRef.current) pulseSpeech(0.75, 220, text)
+      if (source === 'model' && Boolean(payload.final) && text) {
+        const hinted = inferExpression(text)
+        setMotion({ expression: hinted, speaking: false, speechEnergy: 0 })
+        setIdle(1400)
+      }
+      applyTranscript(source, text, Boolean(payload.final))
       return
     }
     if (type === 'interrupted') {
       runtime?.playback.flush()
       addMessage('assistant', '[interrupted]')
+      setIdle()
       return
     }
     if (type === 'error') {
       addMessage('assistant', `Voice error: ${String(payload.error ?? 'Unknown error')}`)
+      setMotion((prev) => ({ ...prev, expression: 'sad', speaking: false, speechEnergy: 0 }))
       return
     }
   }
@@ -165,7 +271,10 @@ function App() {
         socket.send(JSON.stringify({ type: 'session.start', v: 1 }))
       }
       socket.onmessage = handleVoiceMessage
-      socket.onerror = () => addMessage('assistant', 'Voice socket error.')
+      socket.onerror = () => {
+        addMessage('assistant', 'Voice socket error.')
+        setIdle()
+      }
       socket.onclose = () => {
         voiceRef.current = null
         setVoiceActive(false)
@@ -175,6 +284,8 @@ function App() {
       setVoiceActive(true)
       setMuted(false)
       setLatency(null)
+      setMotion({ expression: 'relaxed', speaking: false, speechEnergy: 0 })
+      startSpeechLevelMonitor()
     } catch (error) {
       addMessage('assistant', `Microphone error: ${String(error)}`)
     }
@@ -191,10 +302,12 @@ function App() {
     runtime.socket.close()
     await runtime.capture.stop()
     await runtime.playback.close()
+    stopSpeechLevelMonitor()
 
     setVoiceActive(false)
     setMuted(false)
     setLatency(null)
+    setIdle()
   }
 
   function toggleMute() {
@@ -206,6 +319,11 @@ function App() {
       runtime.socket.send(JSON.stringify({ type: 'mic.state', v: 1, muted: next }))
     }
     setMuted(next)
+    if (next) {
+      setMotion((prev) => (prev.speaking ? prev : { ...prev, expression: 'neutral', speechEnergy: 0 }))
+    } else {
+      setMotion((prev) => (prev.speaking ? prev : { ...prev, expression: 'relaxed', speechEnergy: 0 }))
+    }
   }
 
   function interruptVoice() {
@@ -214,10 +332,14 @@ function App() {
     if (runtime?.socket.readyState === WebSocket.OPEN) {
       runtime.socket.send(JSON.stringify({ type: 'interruption', v: 1 }))
     }
+    setIdle()
   }
 
   useEffect(
     () => () => {
+      if (speechDecayTimer.current) window.clearTimeout(speechDecayTimer.current)
+      if (idleReturnTimer.current) window.clearTimeout(idleReturnTimer.current)
+      stopSpeechLevelMonitor()
       void stopVoice()
     },
     [],
@@ -230,6 +352,7 @@ function App() {
 
     setInput('')
     setBusy(true)
+    setThinking()
     setMessages((prev) => [
       ...prev,
       { id: nextMessageId.current++, role: 'user', text },
@@ -258,11 +381,13 @@ function App() {
           ...prev,
           { id, role: 'assistant', text: '', streaming: true },
         ])
+        setMotion((prev) => ({ ...prev, expression: 'speaking', speaking: true }))
         return
       }
 
       if (payload.type === 'assistant_delta') {
         const delta = String(payload.text ?? '')
+        pulseSpeech(Math.min(1, 0.35 + delta.length / 40), 180, delta)
         setMessages((prev) => {
           const last = prev[prev.length - 1]
           if (last?.role === 'assistant' && last.streaming) {
@@ -275,21 +400,28 @@ function App() {
 
       if (payload.type === 'assistant_done') {
         finishAssistant()
+        setMotion((prev) => ({ ...prev, speaking: false, speechEnergy: 0 }))
+        setIdle(900)
         socket.close()
         return
       }
 
       if (payload.type === 'error') {
         addAssistantError(`Error: ${String(payload.error ?? 'Unknown error')}`)
+        setIdle()
         socket.close()
       }
     }
 
     socket.onerror = () => {
       addAssistantError('Could not reach Lisa backend.')
+      setIdle()
     }
 
-    socket.onclose = () => setBusy(false)
+    socket.onclose = () => {
+      setBusy(false)
+      setMotion((prev) => (prev.speaking ? { ...prev, speaking: false, speechEnergy: 0 } : prev))
+    }
   }
 
   const status = health
@@ -298,17 +430,15 @@ function App() {
 
   return (
     <main className="shell">
-      <div className="stage" aria-hidden="true">
-        <div className="halo" />
-        <div className="avatar-placeholder">
-          <span>LISA</span>
-        </div>
-        <div className="projection" />
+      <div className="stage">
+        <AvatarStage onStatus={setAvatarStatus} motion={motion} reducedMotion={reducedMotion} />
       </div>
 
       <header className="topbar">
         <div className="brand">◉ Lisa</div>
-        <div className="state">Desktop companion · Phase 3 · {status}</div>
+        <div className="state">
+          Desktop companion · Phase 6 · avatar {avatarStatus} · {status}
+        </div>
       </header>
 
       <section className="panel" aria-label="Chat with Lisa">
@@ -330,6 +460,14 @@ function App() {
           </button>
           <button type="button" onClick={interruptVoice} disabled={!voiceActive}>
             Interrupt
+          </button>
+          <button
+            type="button"
+            aria-pressed={reducedMotion}
+            onClick={() => setReducedMotion((v) => !v)}
+            title="Reduce avatar motion"
+          >
+            {reducedMotion ? 'Motion: reduced' : 'Motion: full'}
           </button>
           {latency !== null ? <span className="latency">{latency} ms</span> : null}
         </div>
