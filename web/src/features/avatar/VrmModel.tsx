@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {
   LISA_EXPRESSIONS,
   LISA_VISEMES,
+  VRM_BLINK_ALIASES,
   resolveVrmExpressionName,
   resolveVrmVisemeName,
   type LisaExpression,
@@ -87,6 +88,25 @@ export function VrmModel({
     return { available, expressions, visemes }
   }, [vrm])
 
+  const blinkKeys = useMemo(() => {
+    const normalized = new Map(
+      resolved.available.map((name) => [name.toLowerCase(), name] as const),
+    )
+    const find = (aliases: readonly string[]) => {
+      for (const alias of aliases) {
+        const match = normalized.get(alias.toLowerCase())
+        if (match) return match
+      }
+      return null
+    }
+    const primary = find(VRM_BLINK_ALIASES.blink)
+    if (primary) return [primary]
+    return [
+      find(VRM_BLINK_ALIASES.blinkLeft),
+      find(VRM_BLINK_ALIASES.blinkRight),
+    ].filter((key): key is string => Boolean(key))
+  }, [resolved.available])
+
   useEffect(() => {
     if (!vrm) return
 
@@ -145,8 +165,8 @@ export function VrmModel({
       b.value = damp(b.value, 0, 18, dt)
       if (b.next < 1) b.next = blinkInterval
     }
-    if (em) {
-      em.setValue('blink', b.value)
+    for (const key of blinkKeys) {
+      em?.setValue(key, b.value)
     }
 
     // ---- expression targets ----
