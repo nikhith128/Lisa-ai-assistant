@@ -89,6 +89,7 @@ export function VrmModel({
     }
     const neutral = resolved.expressions.neutral
     if (neutral) vrm.expressionManager?.setValue(neutral, 1)
+
   }, [gltf.scene, resolved, vrm])
 
   useFrame((state, delta) => {
@@ -188,10 +189,12 @@ export function VrmModel({
     l.y = damp(l.y, l.ty, reduce ? 1.8 : 2.5, dt)
 
     // Apply lookAt if available.
-    const lookAt = (vrm as unknown as { lookAt?: { target?: { position: { set: (x: number, y: number, z: number) => void } }; update?: (d: number) => void } }).lookAt
+    const lookAt = vrm.lookAt as unknown as {
+      target?: { position: { set: (x: number, y: number, z: number) => void } }
+    } | null
     if (lookAt?.target) {
       lookAt.target.position.set(l.x, 1.35 + l.y, 1.2)
-      lookAt.update?.(dt)
+      // vrm.update(dt) will apply lookAt when autoUpdate is enabled.
     }
 
     // ---- idle nod (disabled in reduced motion) ----
