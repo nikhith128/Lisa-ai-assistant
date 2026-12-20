@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import './App.css'
 import { AvatarStage, type VrmStatus } from './features/avatar/AvatarStage'
-import type { AvatarMotion } from './features/avatar/VrmModel'
+import type { AvatarGaze, AvatarMotion } from './features/avatar/VrmModel'
 import type { LisaExpression } from './features/avatar/expressionMap'
 import { createPlayback, startCapture } from './voice/audio'
 import type { CaptureRuntime, PlaybackController } from './voice/audio'
@@ -59,6 +59,7 @@ function App() {
   const [latency, setLatency] = useState<number | null>(null)
   const [avatarStatus, setAvatarStatus] = useState<VrmStatus>('checking')
   const [reducedMotion, setReducedMotion] = useState(false)
+  const [gaze, setGaze] = useState<AvatarGaze>(null)
   const [motion, setMotion] = useState<AvatarMotion>({
     expression: 'neutral',
     speaking: false,
@@ -430,8 +431,22 @@ function App() {
 
   return (
     <main className="shell">
-      <div className="stage">
-        <AvatarStage onStatus={setAvatarStatus} motion={motion} reducedMotion={reducedMotion} />
+      <div
+        className="stage"
+        onPointerMove={(e) => {
+          const rect = (e.currentTarget as HTMLDivElement).getBoundingClientRect()
+          const x = ((e.clientX - rect.left) / rect.width) * 2 - 1
+          const y = ((e.clientY - rect.top) / rect.height) * 2 - 1
+          setGaze({ x, y })
+        }}
+        onPointerLeave={() => setGaze(null)}
+      >
+        <AvatarStage
+          onStatus={setAvatarStatus}
+          motion={motion}
+          reducedMotion={reducedMotion}
+          gaze={gaze}
+        />
       </div>
 
       <header className="topbar">

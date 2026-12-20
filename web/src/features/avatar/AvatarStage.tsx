@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { OrbitControls, Preload } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { VrmModel, VRM_URL, type AvatarMotion } from './VrmModel'
+import { VrmModel, VRM_URL, type AvatarGaze, type AvatarMotion } from './VrmModel'
 import './avatar.css'
 
 export type VrmStatus = 'checking' | 'available' | 'missing'
@@ -10,6 +10,7 @@ type AvatarStageProps = {
   onStatus?: (status: VrmStatus) => void
   motion: AvatarMotion
   reducedMotion?: boolean
+  gaze?: AvatarGaze
 }
 
 function FpsProbe({ onFps }: { onFps: (fps: number) => void }) {
@@ -51,7 +52,12 @@ function useVrmAvailability() {
   return status
 }
 
-export function AvatarStage({ onStatus, motion, reducedMotion = false }: AvatarStageProps) {
+export function AvatarStage({
+  onStatus,
+  motion,
+  reducedMotion = false,
+  gaze = null,
+}: AvatarStageProps) {
   const status = useVrmAvailability()
   const [fps, setFps] = useState<number | null>(null)
 
@@ -76,7 +82,7 @@ export function AvatarStage({ onStatus, motion, reducedMotion = false }: AvatarS
             <pointLight position={[-2, 1.4, 1.4]} intensity={0.5} color="#6fe6d8" />
 
             <Suspense fallback={null}>
-              <VrmModel motion={motion} reducedMotion={reducedMotion} />
+              <VrmModel motion={motion} reducedMotion={reducedMotion} gaze={gaze} />
               <Preload all />
             </Suspense>
             <FpsProbe onFps={setFps} />

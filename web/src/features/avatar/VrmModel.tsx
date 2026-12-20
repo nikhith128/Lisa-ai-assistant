@@ -21,6 +21,8 @@ export type AvatarMotion = {
   speechEnergy: number
 }
 
+export type AvatarGaze = { x: number; y: number } | null
+
 const VISEME_CYCLE: LisaViseme[] = ['aa', 'ih', 'ou', 'ee', 'oh']
 
 function damp(current: number, target: number, lambda: number, dt: number) {
@@ -30,9 +32,11 @@ function damp(current: number, target: number, lambda: number, dt: number) {
 export function VrmModel({
   motion,
   reducedMotion = false,
+  gaze,
 }: {
   motion: AvatarMotion
   reducedMotion?: boolean
+  gaze?: AvatarGaze
 }) {
   const gltf = useLoader(GLTFLoader, VRM_URL, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser))
@@ -176,14 +180,21 @@ export function VrmModel({
     // ---- gaze / head fallback for thinking ----
     const l = look.current
     l.timer += dt
-    const lookInterval = reduce ? 2.8 : active === 'thinking' ? 0.7 : 1.4
-    if (l.timer > lookInterval) {
-      l.timer = 0
-      const thinking = active === 'thinking' && !hasNativeActive
-      const amp = reduce ? 0.08 : 1
-      l.tx = (Math.random() - 0.5) * (thinking ? 0.45 : 0.18) * amp
-      l.ty =
-        ((Math.random() - 0.5) * (thinking ? 0.22 : 0.1) + (thinking ? 0.08 : 0)) * amp
+    const gazeTarget = gaze
+    if (gazeTarget) {
+      // Pointer/touch gaze from UI (normalized -1..1).
+      l.tx = Math.max(-0.6, Math.min(0.6, gazeTarget.x * 0.45))
+      l.ty = Math.max(-0.35, Math.min(0.35, -gazeTarget.y * 0.25))
+    } else {
+      const lookInterval = reduce ? 2.8 : active === 'thinking' ? 0.7 : 1.4
+      if (l.timer > lookInterval) {
+        l.timer = 0
+        const thinking = active === 'thinking' && !hasNativeActive
+        const amp = reduce ? 0.08 : 1
+        l.tx = (Math.random() - 0.5) * (thinking ? 0.45 : 0.18) * amp
+        l.ty =
+          ((Math.random() - 0.5) * (thinking ? 0.22 : 0.1) + (thinking ? 0.08 : 0)) * amp
+      }
     }
     l.x = damp(l.x, l.tx, reduce ? 1.8 : 2.5, dt)
     l.y = damp(l.y, l.ty, reduce ? 1.8 : 2.5, dt)
