@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { OrbitControls, Preload } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { VrmModel, VRM_URL, type AvatarMotion } from './VrmModel'
 import './avatar.css'
 
@@ -10,6 +10,21 @@ type AvatarStageProps = {
   onStatus?: (status: VrmStatus) => void
   motion: AvatarMotion
   reducedMotion?: boolean
+}
+
+function FpsProbe({ onFps }: { onFps: (fps: number) => void }) {
+  const acc = useRef(0)
+  const frames = useRef(0)
+  useFrame((_, delta) => {
+    acc.current += delta
+    frames.current += 1
+    if (acc.current >= 1) {
+      onFps(Math.round(frames.current / acc.current))
+      acc.current = 0
+      frames.current = 0
+    }
+  })
+  return null
 }
 
 function useVrmAvailability() {
@@ -38,6 +53,7 @@ function useVrmAvailability() {
 
 export function AvatarStage({ onStatus, motion, reducedMotion = false }: AvatarStageProps) {
   const status = useVrmAvailability()
+  const [fps, setFps] = useState<number | null>(null)
 
   useEffect(() => {
     onStatus?.(status)
@@ -63,6 +79,7 @@ export function AvatarStage({ onStatus, motion, reducedMotion = false }: AvatarS
               <VrmModel motion={motion} reducedMotion={reducedMotion} />
               <Preload all />
             </Suspense>
+            <FpsProbe onFps={setFps} />
 
             <OrbitControls
               makeDefault
@@ -86,6 +103,9 @@ export function AvatarStage({ onStatus, motion, reducedMotion = false }: AvatarS
       </div>
 
       <div className="avatar-projection" aria-hidden="true" />
+      {fps !== null && status === 'available' ? (
+        <div className="avatar-fps" aria-label="Avatar frame rate">{fps} fps</div>
+      ) : null}
     </>
   )
 }

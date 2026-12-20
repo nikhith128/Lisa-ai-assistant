@@ -47,3 +47,16 @@
   border-radius: 50%;
   background: radial-gradient(ellipse, #6fe6d822, transparent 70%);
 }
+
+.avatar-fps {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #b7d7d3;
+  background: #091014b8;
+  border: 1px solid #6fe6d833;
+}
