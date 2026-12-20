@@ -36,36 +36,6 @@
   pointer-events: none;
 }
 
-.halo {
-  position: absolute;
-  width: 520px;
-  height: 520px;
-  border-radius: 50%;
-  border: 1px solid #6fe6d82a;
-  box-shadow: 0 0 80px #6fe6d810;
-}
-
-.avatar-placeholder {
-  width: 260px;
-  height: 360px;
-  border-radius: 40% 40% 16px 16px;
-  display: grid;
-  place-items: center;
-  color: var(--text-mid);
-  letter-spacing: 0.3em;
-  background: linear-gradient(180deg, #ffffff08, #ffffff02);
-  border: 1px solid var(--line);
-}
-
-.projection {
-  position: absolute;
-  bottom: 14%;
-  width: 420px;
-  height: 70px;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #6fe6d822, transparent 70%);
-}
-
 .panel {
   z-index: 2;
   align-self: end;

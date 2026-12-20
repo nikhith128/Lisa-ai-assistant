@@ -24,6 +24,8 @@ export const VRM_EXPRESSION_ALIASES: Record<LisaExpression, readonly string[]> =
   speaking: ['speaking'],
 }
 
+export const FALLBACK_EXPRESSIONS: readonly LisaExpression[] = ['thinking', 'speaking']
+
 export const VRM_VISEME_ALIASES: Record<LisaViseme, readonly string[]> = {
   aa: ['aa'],
   ih: ['ih'],
@@ -50,6 +52,36 @@ export function resolveVrmExpression(expression: LisaExpression): string {
   return VRM_EXPRESSION_ALIASES[expression][0] ?? expression
 }
 
+export function resolveVrmExpressionName(
+  expression: LisaExpression,
+  available?: readonly string[] | null,
+): string | null {
+  const aliases = VRM_EXPRESSION_ALIASES[expression]
+  if (!available?.length) return aliases[0] ?? expression
+
+  const normalized = new Map(available.map((name) => [name.toLowerCase(), name]))
+  for (const alias of aliases) {
+    const match = normalized.get(alias.toLowerCase())
+    if (match) return match
+  }
+  if (FALLBACK_EXPRESSIONS.includes(expression)) return null
+  return aliases[0] ?? expression
+}
+
 export function resolveVrmViseme(viseme: LisaViseme): string {
   return VRM_VISEME_ALIASES[viseme][0] ?? viseme
+}
+
+export function resolveVrmVisemeName(
+  viseme: LisaViseme,
+  available?: readonly string[] | null,
+): string {
+  const aliases = VRM_VISEME_ALIASES[viseme]
+  if (!available?.length) return aliases[0] ?? viseme
+  const normalized = new Map(available.map((name) => [name.toLowerCase(), name]))
+  for (const alias of aliases) {
+    const match = normalized.get(alias.toLowerCase())
+    if (match) return match
+  }
+  return aliases[0] ?? viseme
 }

@@ -34,3 +34,9 @@ logs/
 # DB/local
 *.sqlite
 *.db
+
+# Local scratch artifacts
+/docs.zip
+/lisa.vrm
+
+/lisa *.vrm

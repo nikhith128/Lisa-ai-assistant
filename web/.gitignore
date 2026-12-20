@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Generated renderer test asset (scripts/make_temp_vrm.py)
+public/avatar/*.vrm
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

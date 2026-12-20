@@ -30,3 +30,9 @@ If you are developing a production application, we recommend enabling type-aware
 ```
 
 See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+
+## Lisa avatar (Phase 5)
+
+The 3D stage loads `web/public/avatar/lisa_halfbody.vrm`. Copy the VRM exported by the Phase 4 pipeline (`assets/character/lisa/export/lisa_halfbody.vrm`) into that directory before running `npm run dev`. Until the file is present, the app shows a placeholder and reports `avatar missing` in the status bar.
+
+For a renderer smoke test before the real export exists, run `python scripts/make_temp_vrm.py` from the repository root. It writes a tiny placeholder VRM to the same path with the minimum VRM 1.0 humanoid rig, expression presets, and simple meshes. The generated file is git-ignored and must be replaced by the real Lisa VRM before release.
