@@ -29,6 +29,16 @@ export type AvatarGaze = { x: number; y: number } | null
 
 const VISEME_CYCLE: LisaViseme[] = ['aa', 'ih', 'ou', 'ee', 'oh']
 
+const EXPRESSION_INTENSITY: Record<LisaExpression, number> = {
+  neutral: 0.35,
+  happy: 0.85,
+  sad: 0.8,
+  relaxed: 0.5,
+  surprised: 0.9,
+  thinking: 0.7,
+  speaking: 0.6,
+}
+
 function damp(current: number, target: number, lambda: number, dt: number) {
   return current + (target - current) * (1 - Math.exp(-lambda * dt))
 }
@@ -153,7 +163,7 @@ export function VrmModel({
       targets.neutral = 0.55
       targets.relaxed = 0.12
     } else {
-      targets[active] = 1
+      targets[active] = EXPRESSION_INTENSITY[active]
       if (active !== 'neutral') targets.neutral = 0.1
     }
 
@@ -162,7 +172,9 @@ export function VrmModel({
       if (!key) continue
       const target = targets[name] ?? 0
       const cur = expressionWeights.current[key] ?? 0
-      const next = damp(cur, target, 8, dt)
+      // Ease in quickly, decay out gently so expressions do not snap off.
+      const lambda = target > cur ? 9 : 3.6
+      const next = damp(cur, target, lambda, dt)
       expressionWeights.current[key] = next
       em?.setValue(key, next)
     }

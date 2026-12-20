@@ -214,6 +214,17 @@ function App() {
     }
   }
 
+  function settleAfterInterrupt() {
+    if (speechDecayTimer.current) window.clearTimeout(speechDecayTimer.current)
+    setMotion((prev) => ({
+      ...prev,
+      expression: 'relaxed',
+      speaking: false,
+      speechEnergy: 0,
+    }))
+    setIdle(650)
+  }
+
   function handleVoiceMessage(event: MessageEvent) {
     const runtime = voiceRef.current
 
@@ -257,12 +268,13 @@ function App() {
     if (type === 'interrupted') {
       runtime?.playback.flush()
       addMessage('assistant', '[interrupted]')
-      setIdle()
+      settleAfterInterrupt()
       return
     }
     if (type === 'error') {
       addMessage('assistant', `Voice error: ${String(payload.error ?? 'Unknown error')}`)
       setMotion((prev) => ({ ...prev, expression: 'sad', speaking: false, speechEnergy: 0 }))
+      setIdle(1400)
       return
     }
   }
@@ -353,7 +365,7 @@ function App() {
     if (runtime?.socket.readyState === WebSocket.OPEN) {
       runtime.socket.send(JSON.stringify({ type: 'interruption', v: 1 }))
     }
-    setIdle()
+    settleAfterInterrupt()
   }
 
   useEffect(
