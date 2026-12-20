@@ -33,7 +33,6 @@
   inset: 56px 0 0 0;
   display: grid;
   place-items: center;
-  pointer-events: none;
 }
 
 .panel {
