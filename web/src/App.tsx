@@ -49,8 +49,10 @@ function inferExpression(text: string): LisaExpression {
 
 function inferGesture(text: string): 'nod' | 'shake' | null {
   const t = text.toLowerCase()
-  if (/\b(nod|node)\b/.test(t)) return 'nod'
-  if (/\b(shake)\b.*\b(head|no)\b|\bno\b.*\b(shake)\b/.test(t)) return 'shake'
+  if (/\b(nod|nods|nodded|nodding|node)\b/.test(t)) return 'nod'
+  if (/\b(shake|shakes|shaking|shook)\b.*\b(head|no)\b|\bno\b.*\b(shake|shakes|shaking|shook)\b/.test(t)) {
+    return 'shake'
+  }
   return null
 }
 
@@ -78,6 +80,8 @@ function App() {
   const speechDecayTimer = useRef<number | null>(null)
   const speechLevelRaf = useRef<number | null>(null)
   const idleReturnTimer = useRef<number | null>(null)
+  const gestureId = useRef(0)
+  const assistantGestureFired = useRef(false)
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/health')
@@ -187,14 +191,20 @@ function App() {
     }
   }
 
+  function triggerGesture(kind: 'nod' | 'shake') {
+    gestureId.current += 1
+    setMotion((prev) => ({ ...prev, gesture: { kind, id: gestureId.current } }))
+  }
+
   function setThinking(gesture: 'nod' | 'shake' | null = null) {
     setMotion((prev) => ({
       expression: 'thinking',
       speaking: false,
       speechEnergy: 0,
       listening: prev.listening,
-      gesture: gesture ? { kind: gesture, id: Date.now() } : prev.gesture ?? null,
+      gesture: prev.gesture ?? null,
     }))
+    if (gesture) triggerGesture(gesture)
   }
 
   function setIdle(delayMs = 0, listening?: boolean) {
@@ -384,6 +394,7 @@ function App() {
     if (!text || busy) return
 
     const gesture = inferGesture(text)
+    assistantGestureFired.current = Boolean(gesture)
     setInput('')
     setBusy(true)
     setThinking(gesture)
@@ -410,6 +421,7 @@ function App() {
 
       if (payload.type === 'assistant_start') {
         sessionId.current = String(payload.session_id ?? sessionId.current ?? '')
+        assistantGestureFired.current = false
         const id = nextMessageId.current++
         setMessages((prev) => [
           ...prev,
@@ -422,6 +434,11 @@ function App() {
       if (payload.type === 'assistant_delta') {
         const delta = String(payload.text ?? '')
         pulseSpeech(Math.min(1, 0.35 + delta.length / 40), 180, delta)
+        const gesture = inferGesture(delta)
+        if (gesture && !assistantGestureFired.current) {
+          assistantGestureFired.current = true
+          triggerGesture(gesture)
+        }
         setMessages((prev) => {
           const last = prev[prev.length - 1]
           if (last?.role === 'assistant' && last.streaming) {
