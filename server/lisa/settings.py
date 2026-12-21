@@ -56,6 +56,10 @@ class Settings(BaseSettings):
         "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/lisa",
         validation_alias=AliasChoices("DATABASE_URL", "LISA_DATABASE_URL"),
     )
+    memory_db_path: str | None = Field(
+        None,
+        validation_alias=AliasChoices("LISA_MEMORY_DB_PATH", "MEMORY_DB_PATH"),
+    )
     workspace_root: str = Field(
         str(REPO_ROOT),
         validation_alias=AliasChoices("LISA_WORKSPACE_ROOT", "WORKSPACE_ROOT"),
@@ -74,6 +78,16 @@ class Settings(BaseSettings):
     @property
     def providers_path(self) -> Path:
         return Path(self.workspace_root) / "config" / "providers.yaml"
+
+    @property
+    def tools_config_path(self) -> Path:
+        return Path(self.workspace_root) / "config" / "tools.yaml"
+
+    @property
+    def resolved_memory_db_path(self) -> Path:
+        if self.memory_db_path:
+            return Path(self.memory_db_path)
+        return Path(self.workspace_root) / "data" / "lisa.db"
 
 
 settings = Settings()

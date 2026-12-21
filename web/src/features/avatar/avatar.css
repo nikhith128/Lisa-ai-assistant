@@ -11,8 +11,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: min(420px, 70vw);
-  height: min(520px, 76vh);
+  width: min(560px, 88vw);
+  height: min(600px, 82vh);
   pointer-events: auto;
 }
 

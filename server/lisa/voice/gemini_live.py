@@ -1,12 +1,15 @@
 import asyncio
 import base64
 import contextlib
+import logging
 import os
 from collections.abc import AsyncIterator
 
 from google import genai
 
 from lisa.voice.base import VoiceConnection, VoiceEvent, VoiceProvider
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class GeminiLiveConnection(VoiceConnection):
@@ -25,6 +28,8 @@ class GeminiLiveConnection(VoiceConnection):
         self._session: object | None = None
         self._closed = False
         self._receiver: asyncio.Task[None] | None = None
+        self._audio_out_chunks = 0
+        self._audio_out_bytes = 0
 
     async def start(self) -> None:
         await self._connect()
@@ -88,8 +93,18 @@ class GeminiLiveConnection(VoiceConnection):
             data = getattr(event, "data", None)
             if data:
                 pcm = base64.b64decode(data) if isinstance(data, str) else bytes(data)
+                self._audio_out_chunks += 1
+                self._audio_out_bytes += len(pcm)
+                if self._audio_out_chunks == 1 or self._audio_out_chunks % 10 == 0:
+                    logger.info(
+                        "gemini live audio out chunks=%d bytes=%d",
+                        self._audio_out_chunks,
+                        self._audio_out_bytes,
+                    )
                 await self._queue.put(VoiceEvent(kind="audio", data=pcm))
             return
+
+        logger.info("gemini live event=%s", event_type)
 
         if event_type == "output.transcript.start":
             transcript_id = getattr(event, "transcript_id", "default")
@@ -103,9 +118,8 @@ class GeminiLiveConnection(VoiceConnection):
             if text and transcript_id in self._transcripts:
                 source, parts = self._transcripts[transcript_id]
                 parts.append(text)
-                final = getattr(event, "transcription_type", None) != "interim"
                 await self._queue.put(
-                    VoiceEvent(kind="transcript", source=source, text=text, final=final)
+                    VoiceEvent(kind="transcript", source=source, text=text, final=False)
                 )
             return
 
@@ -135,6 +149,22 @@ class GeminiLiveConnection(VoiceConnection):
         if event_type == "interaction.status_update":
             status = getattr(event, "status", None)
             await self._queue.put(VoiceEvent(kind="status", detail=str(status)))
+            return
+
+        if event_type == "function_call":
+            call_id = getattr(event, "call_id", None) or ""
+            tool_name = getattr(event, "name", None) or ""
+            raw_args = getattr(event, "arguments", None)
+            tool_args = dict(raw_args) if isinstance(raw_args, dict) else {}
+            logger.info("gemini live tool_call name=%s call_id=%s args=%s", tool_name, call_id, tool_args)
+            await self._queue.put(
+                VoiceEvent(
+                    kind="tool_call",
+                    call_id=call_id,
+                    tool_name=tool_name,
+                    tool_args=tool_args,
+                )
+            )
             return
 
         if event_type == "error":
@@ -170,6 +200,27 @@ class GeminiLiveConnection(VoiceConnection):
             await session.send({"event_type": "interaction.cancel"})
         await self._queue.put(VoiceEvent(kind="interrupted"))
 
+    async def send_tool_result(
+        self,
+        *,
+        call_id: str,
+        name: str,
+        result: dict,
+        is_error: bool = False,
+    ) -> None:
+        session = self._session
+        if self._closed or session is None:
+            return
+        await session.send(
+            {
+                "event_type": "function_result",
+                "call_id": call_id,
+                "name": name,
+                "result": result,
+                "is_error": is_error,
+            }
+        )
+
     async def events(self) -> AsyncIterator[VoiceEvent]:
         while True:
             event = await self._queue.get()
@@ -195,6 +246,85 @@ class GeminiLiveConnection(VoiceConnection):
                     await session.send({"event_type": "interaction.complete"})
         await self._disconnect()
         await self._queue.put(None)
+
+
+LIVE_TOOLS: list[dict] = [
+    {
+        "type": "function",
+        "name": "avatar_gesture",
+        "description": (
+            "Move Lisa's 3D avatar head/hands or change facial expression. "
+            "Call this immediately when the user asks you to nod, shake your head, wave, shrug, smile, or look surprised."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "gesture": {
+                    "type": "string",
+                    "enum": ["nod", "shake", "wave", "shrug"],
+                    "description": "Head or hand gesture to perform.",
+                },
+                "expression": {
+                    "type": "string",
+                    "enum": ["neutral", "happy", "sad", "relaxed", "surprised", "thinking"],
+                    "description": "Optional facial expression to display.",
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "name": "open_app",
+        "description": (
+            "Open any safe installed Windows desktop application (understands shorthand like "
+            "'wp'/'wa' for whatsapp, 'spot' for spotify, 'dc' for discord, 'calc'/'calci' for calculator, "
+            "'vs' for vscode, 'chrome', 'edge', 'notepad', 'paint', 'explorer', etc.)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Common name or shorthand of the application to open.",
+                }
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "open_url",
+        "description": (
+            "Open an allowlisted website in Chrome (supports shorthand like yt/youtube, "
+            "ig/insta/instagram, fb/facebook, gh/github, gm/gmail, chatgpt, reddit, netflix, google)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "url": {
+                    "type": "string",
+                    "description": "Full http/https URL to open.",
+                }
+            },
+            "required": ["url"],
+        },
+    },
+    {
+        "type": "function",
+        "name": "play_youtube",
+        "description": "Search YouTube and open the top matching song or video directly in Chrome.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Song, artist, or video search query (use 'popular music' if unspecified).",
+                }
+            },
+            "required": ["query"],
+        },
+    },
+]
 
 
 class GeminiLiveVoiceProvider(VoiceProvider):
@@ -242,6 +372,7 @@ class GeminiLiveVoiceProvider(VoiceProvider):
             model=self.model,
             store=False,
             system_instruction=system_prompt,
+            tools=LIVE_TOOLS,
             generation_config={
                 "thinking_level": self.thinking_level,
                 "speech_config": [{"voice": self.voice_name, "language": self.language}],

@@ -1,26 +1,32 @@
 # Lisa
 
-Lisa is a Windows desktop AI companion (in development). The repository now includes the Phase 4 character-asset pipeline: Vite/React frontend, FastAPI backend with Gemini text chat and live voice, VRM validation tooling, docs, and reference images.
+Lisa is a Windows desktop AI companion featuring a Vite/React + Three.js/VRM 3D avatar frontend, FastAPI backend with Gemini text chat and live voice, local long-term memory + persistent sessions, default-deny computer automation tools with approvals and audit logging, opt-in on-device visual awareness, and a secure Electron desktop shell (`desktop/`).
 
-## Run (Phase 3)
+## Run (Browser Dev Mode)
+
+Quick start (starts both backend and frontend in separate PowerShell windows using the root `.venv`):
+
+```powershell
+.\scripts\dev.ps1
+```
 
 ### Backend
 
 ```powershell
-cd server
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-copy ..\.env.example ..\.env
+pip install -e "./server[dev]"
+copy .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `..\.env`, then:
+Set `GEMINI_API_KEY` in `.env`, then:
 
 ```powershell
+cd server
 python main.py
 ```
 
-No API key? Set `LISA_PROVIDER=echo` and `LISA_VOICE_PROVIDER=echo` in `..\.env` for local UI development.
+No API key? Set `LISA_PROVIDER=echo` and `LISA_VOICE_PROVIDER=echo` in `.env` for local UI development.
 
 ### Frontend
 
@@ -50,4 +56,13 @@ Validate it with:
 ```powershell
 scripts/validate_vrm.ps1 -Path assets/character/lisa/export/lisa_halfbody.vrm
 ```
+
+## Electron Desktop Shell
+
+See [desktop/README.md](desktop/README.md) to run or package the Windows desktop app (`cd desktop; npm install; npm run dev`).
+
+## Additional APIs
+- Memory: `GET/POST /api/memories`, `PATCH/DELETE /api/memories/{id}`, `POST /api/memories/forget`, `GET /api/memories/export`
+- Sessions: `GET /api/sessions`, `GET /api/sessions/{session_id}/transcript`
+- Tools & Audit: `GET /api/tools`, `POST /api/tools/execute`, `GET /api/tools/approvals`, `POST /api/tools/approvals/{id}/approve|reject`, `POST /api/tools/stop`, `GET /api/audit`
 

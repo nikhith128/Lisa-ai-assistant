@@ -34,6 +34,10 @@ logs/
 # DB/local
 *.sqlite
 *.db
+/data/
+/workspace/
+/desktop/node_modules/
+/desktop/dist/
 
 # Local scratch artifacts
 /docs.zip

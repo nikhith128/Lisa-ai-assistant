@@ -22,7 +22,6 @@ class GeminiTextProvider(TextProvider):
         self.max_output_tokens = max_output_tokens
         self.temperature = temperature
         self._client: genai.Client | None = None
-        self._async_client: object | None = None
 
     @property
     def configured(self) -> bool:

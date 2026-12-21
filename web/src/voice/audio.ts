@@ -15,7 +15,7 @@ export type PlaybackController = {
 }
 
 export async function startCapture(
-  onChunk: (pcm: ArrayBuffer) => void,
+  onChunk: (pcm: ArrayBuffer, level: number) => void,
 ): Promise<CaptureRuntime> {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
@@ -26,6 +26,9 @@ export async function startCapture(
   })
 
   const context = new AudioContext({ sampleRate: 16000 })
+  if (context.state === 'suspended') {
+    await context.resume()
+  }
   await context.audioWorklet.addModule('/audio/capture-processor.js')
 
   const source = context.createMediaStreamSource(stream)
@@ -33,7 +36,16 @@ export async function startCapture(
   const silent = context.createGain()
   silent.gain.value = 0
 
-  node.port.onmessage = (event: MessageEvent<ArrayBuffer>) => onChunk(event.data)
+  node.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+    const samples = new Int16Array(event.data)
+    let sum = 0
+    for (let i = 0; i < samples.length; i += 1) {
+      const v = samples[i] / 32768
+      sum += v * v
+    }
+    const rms = samples.length ? Math.sqrt(sum / samples.length) : 0
+    onChunk(event.data, Math.min(1, rms * 6))
+  }
 
   source.connect(node)
   node.connect(silent)
@@ -67,7 +79,12 @@ export function createPlayback(): PlaybackController {
 
   return {
     enqueue(pcm: ArrayBuffer) {
-      const samples = new Int16Array(pcm)
+      if (context.state === 'suspended') {
+        void context.resume()
+      }
+      const usableLength = pcm.byteLength - (pcm.byteLength % 2)
+      if (usableLength < 2) return
+      const samples = new Int16Array(pcm, 0, usableLength / 2)
       if (samples.length === 0) return
 
       const buffer = context.createBuffer(1, samples.length, 24000)

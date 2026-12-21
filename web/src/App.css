@@ -23,6 +23,33 @@
   font-weight: 600;
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.topbar-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.topbar-nav button {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #ffffff0a;
+  color: var(--text-mid);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.topbar-nav button.active,
+.topbar-nav button.live {
+  color: var(--hologram);
+  border-color: var(--hologram-dim);
+}
+
 .state {
   color: var(--text-mid);
   font-size: 0.875rem;
@@ -103,6 +130,32 @@
   border-color: #ff6b7a55;
 }
 
+.voice-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--text-mid);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.mic-meter {
+  width: 48px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ffffff1a;
+  overflow: hidden;
+}
+
+.mic-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--hologram);
+  transition: width 80ms linear;
+}
+
 .latency {
   margin-left: auto;
   color: var(--hologram);
@@ -142,6 +195,28 @@
 
 .message.assistant .message-label {
   color: var(--hologram);
+}
+
+.emote-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.emote-bar button {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #ffffff08;
+  color: var(--text-mid);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.emote-bar button:hover {
+  color: var(--hologram);
+  border-color: var(--hologram-dim);
 }
 
 .composer {

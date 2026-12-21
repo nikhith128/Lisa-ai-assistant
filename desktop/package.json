@@ -1,0 +1,53 @@
+{
+  "name": "lisa-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lisa Windows desktop companion shell (Electron)",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "electron .",
+    "check": "node --check main.cjs && node --check preload.cjs",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.lisa.companion",
+    "productName": "Lisa",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      },
+      {
+        "from": "../server",
+        "to": "server",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/.pytest_cache/**"
+        ]
+      },
+      {
+        "from": "../config",
+        "to": "config"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
+  }
+}

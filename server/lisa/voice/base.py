@@ -10,6 +10,7 @@ VoiceEventKind = Literal[
     "requires_reconnection",
     "status",
     "error",
+    "tool_call",
 ]
 
 
@@ -21,6 +22,9 @@ class VoiceEvent:
     text: str | None = None
     final: bool = True
     detail: str | None = None
+    call_id: str | None = None
+    tool_name: str | None = None
+    tool_args: dict | None = None
 
 
 class VoiceConnection(ABC):
@@ -35,6 +39,17 @@ class VoiceConnection(ABC):
     @abstractmethod
     async def interrupt(self) -> None:
         """Interrupt assistant output."""
+
+    async def send_tool_result(
+        self,
+        *,
+        call_id: str,
+        name: str,
+        result: dict,
+        is_error: bool = False,
+    ) -> None:
+        """Return a tool execution result to the provider (optional)."""
+        del call_id, name, result, is_error
 
     @abstractmethod
     def events(self) -> AsyncIterator[VoiceEvent]:

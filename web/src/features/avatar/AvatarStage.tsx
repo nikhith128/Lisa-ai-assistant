@@ -72,10 +72,10 @@ export function AvatarStage({
       <div className="avatar-canvas">
         {status === 'available' ? (
           <Canvas
-            camera={{ position: [0, 1.32, 1.35], fov: 34, near: 0.01, far: 20 }}
+            camera={{ position: [0, 1.4, 1.5], fov: 34, near: 0.01, far: 20 }}
             dpr={[1, 1.5]}
             gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
-            onCreated={({ camera }) => camera.lookAt(0, 1.25, 0)}
+            onCreated={({ camera }) => camera.lookAt(0, 1.3, 0)}
           >
             <ambientLight intensity={0.85} />
             <directionalLight position={[2, 3, 2]} intensity={1.1} />
@@ -89,7 +89,7 @@ export function AvatarStage({
 
             <OrbitControls
               makeDefault
-              target={[0, 1.25, 0]}
+              target={[0, 1.3, 0]}
               enablePan={false}
               enableZoom={false}
               minPolarAngle={Math.PI / 2 - 0.35}

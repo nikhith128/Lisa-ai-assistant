@@ -82,3 +82,56 @@ def test_health_reports_voice_provider() -> None:
     data = client.get("/health").json()
     assert data["voice_provider"] == "echo"
     assert data["voice_configured"] is True
+
+
+def test_voice_send_audio_error_surfaces_to_client() -> None:
+    from lisa.voice.base import VoiceConnection, VoiceProvider
+
+    class FailingVoiceConnection(VoiceConnection):
+        async def send_audio(self, pcm: bytes) -> None:
+            del pcm
+            raise RuntimeError("upstream voice socket closed")
+
+        async def set_muted(self, muted: bool) -> None:
+            del muted
+
+        async def interrupt(self) -> None:
+            return None
+
+        async def events(self):
+            if False:
+                yield None
+
+        async def close(self) -> None:
+            return None
+
+    class FailingVoiceProvider(VoiceProvider):
+        name = "failing"
+
+        async def open(self, system_prompt: str) -> VoiceConnection:
+            del system_prompt
+            return FailingVoiceConnection()
+
+    brain = BrainService(
+        provider=EchoTextProvider(),
+        system_prompt=Persona().system_prompt,
+        sessions=SessionStore(),
+    )
+    client = TestClient(
+        create_app(
+            config=settings,
+            brain=brain,
+            voice_provider=FailingVoiceProvider(),
+        )
+    )
+
+    with client.websocket_connect(
+        f"/ws/session?token={settings.session_token}"
+    ) as socket:
+        assert socket.receive_json()["type"] == "ready"
+        socket.send_json({"type": "session.start"})
+        assert receive_event(socket)["type"] == "session.started"
+        socket.send_bytes(b"\x00\x10" * 1600)
+        error_event = receive_event(socket)
+        assert error_event["type"] == "error"
+        assert "upstream voice socket closed" in error_event["error"]
