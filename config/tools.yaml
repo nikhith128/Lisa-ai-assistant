@@ -45,6 +45,13 @@ allowlists:
 # Optional: set a specific Chrome profile folder (e.g. "Default", "Profile 1")
 # or leave empty to auto-use your last-used Chrome profile and skip the picker.
 chrome_profile: ""
+# Optional defaults for live weather and news commands (no API keys required).
+info:
+  default_city: "Mangaluru" # Mangalore, Karnataka, India
+  weather_unit: celsius # celsius | fahrenheit
+  news_language: en-IN
+  news_region: IN
+  news_limit: 5
 risk_overrides:
   # Explicitly allowlisted desktop apps/sites launch immediately on voice/UI request.
   # Remove these lines to require manual approval cards in Tools & Audit.

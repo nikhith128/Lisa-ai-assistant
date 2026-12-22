@@ -112,6 +112,60 @@ _BROWSER_HINT_RE = re.compile(
 _OPEN_NEGATION = re.compile(
     r"(?i)\b(?:don'?t|do\s+not|never|stop|how\s+do\s+i|how\s+to|should\s+i|why)\b.*\b(?:open|launch|start)\b"
 )
+_INFO_NEGATION = re.compile(
+    r"(?i)\b(?:don'?t|do\s+not|never|stop|no)\s+(?:show|tell|check|give|fetch|read|mention)?\s*(?:me\s+)?(?:the\s+)?(?:weather|forecast|temperature|news|headlines?)\b"
+)
+_WEATHER_HINT_RE = re.compile(
+    r"(?i)\b(?:weather|forecast|temperature|temp|raining|rain|humidity|how\s+(?:hot|cold|warm)\s+is\s+it)\b"
+)
+_WEATHER_CITY_RE = re.compile(
+    r"(?i)\b(?:in|for|at)\s+([a-z][a-z .'-]{1,48})$"
+)
+_WEATHER_TIME_WORDS = frozenset(
+    {
+        "today",
+        "tonight",
+        "tomorrow",
+        "now",
+        "right now",
+        "outside",
+        "this week",
+        "this morning",
+        "this evening",
+        "this afternoon",
+        "currently",
+    }
+)
+_NEWS_HINT_RE = re.compile(
+    r"(?i)\b(?:news|headlines?|top\s+stories|latest\s+updates?|what'?s\s+happening)\b"
+)
+_NEWS_TOPIC_ABOUT_RE = re.compile(
+    r"(?i)\b(?:about|on|for|in|regarding)\s+(.+)$"
+)
+_NEWS_TOPIC_PREFIX_RE = re.compile(
+    r"(?i)(?:^|\b(?:show|tell|give|get|read|fetch|check|what'?s|latest|today'?s|top|breaking|some|the|me)\s+)+"
+    r"([a-z][a-z0-9 '&-]{1,36}?)\s+(?:news|headlines?)\b"
+)
+_NEWS_NOISE_TOPICS = frozenset(
+    {
+        "today",
+        "todays",
+        "today's",
+        "now",
+        "latest",
+        "top",
+        "breaking",
+        "current",
+        "recent",
+        "some",
+        "the",
+        "me",
+        "my",
+        "live",
+        "right now",
+        "daily",
+    }
+)
 
 def detect_confirmation(text: str) -> Literal["yes", "no"] | None:
     """Detect simple yes/no replies to a pending confirmation prompt."""
@@ -147,6 +201,11 @@ class ToolPolicy:
     risk_overrides: dict[str, RiskLevel] = field(default_factory=dict)
     chrome_profile: str = ""
     auto_discover_apps: bool = False
+    default_city: str = ""
+    weather_unit: Literal["celsius", "fahrenheit"] = "celsius"
+    news_language: str = "en-IN"
+    news_region: str = "IN"
+    news_limit: int = 5
     _discovered: bool = field(default=False, repr=False)
 
     def ensure_apps_discovered(self) -> None:
@@ -386,6 +445,70 @@ class ToolPolicy:
             return "popular music"
         return query[:120]
 
+    def detect_weather_request(self, text: str) -> str | None:
+        """Return optional city name ('' for default city) if text asks for weather."""
+        cleaned = text.strip()
+        if not cleaned or _INFO_NEGATION.search(cleaned):
+            return None
+        lower = cleaned.lower()
+        # Leave explicit app/browser open requests to the app/URL launcher.
+        if re.search(r"\b(?:open|opn|pen|launch|start)\s+(?:the\s+)?weather\b", lower):
+            return None
+        if not _WEATHER_HINT_RE.search(cleaned):
+            return None
+        stripped = cleaned.rstrip(" ?!.")
+        # Strip trailing time modifiers so "weather in London today" extracts "London".
+        stripped = re.sub(
+            r"(?i)\s+(?:right\s+now|today|tonight|tomorrow|now|outside|this\s+(?:morning|afternoon|evening|week)|currently)$",
+            "",
+            stripped,
+        ).strip()
+        match = _WEATHER_CITY_RE.search(stripped)
+        if match:
+            city = " ".join(match.group(1).strip(" '\".,!?").split())
+            if city.lower() in _WEATHER_TIME_WORDS:
+                return ""
+            return city[:60]
+        return ""
+
+    def detect_news_request(self, text: str) -> str | None:
+        """Return optional topic/query ('' for top headlines) if text asks for news."""
+        cleaned = text.strip()
+        if not cleaned or _INFO_NEGATION.search(cleaned):
+            return None
+        lower = cleaned.lower()
+        # Avoid hijacking explicit "open news app" requests.
+        if re.search(r"\b(?:open|opn|pen|launch|start)\s+(?:the\s+)?(?:google\s+)?news\s+app\b", lower):
+            return None
+        if re.search(r"\b(?:good|bad|great)\s+news\b", lower):
+            return None
+        if not _NEWS_HINT_RE.search(cleaned):
+            return None
+
+        stripped = cleaned.rstrip(" ?!.")
+        about_match = _NEWS_TOPIC_ABOUT_RE.search(stripped)
+        if about_match:
+            topic = about_match.group(1).strip(" '\".,!?")
+            topic = re.sub(
+                r"(?i)\s+(?:today|tonight|now|right\s+now|please|for\s+me)$",
+                "",
+                topic,
+            ).strip()
+            topic = " ".join(topic.split())
+            if topic and topic.lower() not in _NEWS_NOISE_TOPICS:
+                return topic[:80]
+
+        prefix_match = _NEWS_TOPIC_PREFIX_RE.search(stripped)
+        if prefix_match:
+            topic = " ".join(prefix_match.group(1).strip(" '\".,!?").split())
+            if topic and topic.lower() not in _NEWS_NOISE_TOPICS:
+                # Filter out standalone trailing helper verbs/articles.
+                words = [w for w in topic.split() if w.lower() not in _NEWS_NOISE_TOPICS]
+                cleaned_topic = " ".join(words).strip()
+                if cleaned_topic:
+                    return cleaned_topic[:80]
+        return ""
+
     def effective_risk(self, tool_name: str, default_risk: RiskLevel) -> RiskLevel:
         return self.risk_overrides.get(tool_name, default_risk)
 
@@ -472,6 +595,18 @@ def load_tool_policy(path: Path) -> ToolPolicy:
     for k, v in (raw.get("risk_overrides") or {}).items():
         if v in {"low", "medium", "high"}:
             overrides[str(k)] = v
+    info_cfg = raw.get("info") or {}
+    if not isinstance(info_cfg, dict):
+        info_cfg = {}
+    raw_unit = str(info_cfg.get("weather_unit") or "celsius").strip().lower()
+    weather_unit: Literal["celsius", "fahrenheit"] = (
+        "fahrenheit" if raw_unit == "fahrenheit" else "celsius"
+    )
+    raw_limit = info_cfg.get("news_limit", 5)
+    try:
+        news_limit = max(1, min(int(raw_limit), 10))
+    except (TypeError, ValueError):
+        news_limit = 5
     return ToolPolicy(
         default_policy=str(raw.get("default_policy") or "default_deny"),
         allowed_applications=apps,
@@ -480,4 +615,9 @@ def load_tool_policy(path: Path) -> ToolPolicy:
         risk_overrides=overrides,
         chrome_profile=str(raw.get("chrome_profile") or "").strip(),
         auto_discover_apps=bool(raw.get("auto_discover_apps", False)),
+        default_city=str(info_cfg.get("default_city") or "").strip(),
+        weather_unit=weather_unit,
+        news_language=str(info_cfg.get("news_language") or "en-IN").strip(),
+        news_region=str(info_cfg.get("news_region") or "IN").strip().upper(),
+        news_limit=news_limit,
     )
